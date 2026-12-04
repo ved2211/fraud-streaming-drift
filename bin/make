@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+
+target=${1:-setup}
+
+case "$target" in
+  demo)
+    PYTHONPATH=src .venv/bin/python scripts/run_demo.py
+    ;;
+  setup)
+    python3 -m venv .venv
+    .venv/bin/python -m pip install --upgrade pip setuptools wheel
+    .venv/bin/python -m pip install -r requirements.txt
+    printf 'Setup complete. Run: PYTHONPATH=src .venv/bin/python -m fraud.config --print\n'
+    ;;
+  test)
+    PYTHONPATH=src .venv/bin/pytest -q
+    ;;
+  lint)
+    PYTHONPATH=src .venv/bin/ruff check src scripts tests
+    PYTHONPATH=src .venv/bin/black --check src scripts tests
+    ;;
+  format)
+    PYTHONPATH=src .venv/bin/ruff check --fix src scripts tests
+    PYTHONPATH=src .venv/bin/black src scripts tests
+    ;;
+  train)
+    if [ ! -f scripts/run_pipeline.py ]; then
+      printf '%s\n' 'Phase 2+ required: scripts/run_pipeline.py is not available yet.' >&2
+      exit 2
+    fi
+    PYTHONPATH=src .venv/bin/python scripts/run_pipeline.py
+    ;;
+  simulate)
+    if [ ! -f scripts/run_simulation.py ]; then
+      printf '%s\n' 'Phase 6+ required: scripts/run_simulation.py is not available yet.' >&2
+      exit 2
+    fi
+    PYTHONPATH=src .venv/bin/python scripts/run_simulation.py
+    ;;
+  dashboard)
+    if [ ! -f dashboard/app.py ]; then
+      printf '%s\n' 'Phase 8 required: dashboard/app.py is not available yet.' >&2
+      exit 2
+    fi
+    PYTHONPATH=src .venv/bin/streamlit run dashboard/app.py
+    ;;
+  clean)
+    rm -rf .venv .pytest_cache .ruff_cache
+    find src tests -type d -name __pycache__ -prune -exec rm -rf {} +
+    ;;
+  *)
+    printf 'Unknown project target: %s\n' "$target" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,92 @@
+project:
+  name: "Real-Time Fraud Detection with Streaming Data & Drift Monitoring"
+  random_seed: 42
+
+paths:
+  raw_data: "data/raw/creditcard.csv"
+  processed_data: "data/processed"
+  log_data: "data/logs"
+  model_artifact: "data/processed/fraud_model.joblib"
+  comparison_report: "data/processed/model_comparison.csv"
+  report_output: "docs/final_report.md"
+
+data:
+  source: "kaggle"
+  kaggle_dataset: "mlg-ulb/creditcardfraud"
+  target_column: "Class"
+  time_column: "Time"
+  card_id_column: null
+  amount_column: "Amount"
+  train_fraction: 0.60
+  validation_fraction: 0.20
+  test_fraction: 0.20
+  stream_fraction: 0.20
+
+features:
+  pca_columns: ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28"]
+  rolling_windows_seconds: [60, 300, 3600]
+  key_drift_features: ["Amount", "V17", "Time"]
+
+model:
+  primary: "lightgbm"
+  comparisons: ["xgboost", "logistic"]
+  fixed_precision: 0.80
+  minimum_recall: 0.85
+  f2_beta: 2.0
+  cost_false_negative: 100.0
+  cost_false_positive: 10.0
+  review_cost: 10.0
+  tuning_enabled: false
+  tuning_trials: 5
+  scaler: "standard"
+  calibration: "isotonic"
+
+stream:
+  backend: "local"
+  replay_rate_per_second: 250
+  queue_size: 2048
+  label_delay_events: 500
+  p95_latency_target_ms: 100.0
+
+tracking:
+  backend: "mlflow"
+  mlflow_tracking_uri: "http://127.0.0.1:5000"
+  experiment_name: "fraud-streaming-drift"
+
+drift:
+  reference_window: 5000
+  current_window: 5000
+  psi_bins: 10
+  psi_stable_threshold: 0.10
+  psi_warning_threshold: 0.25
+  psi_threshold: 0.20
+  ks_alpha: 0.01
+  prediction_drift_threshold: 0.20
+  performance_window: 1000
+  performance_recall_drop_threshold: 0.10
+  performance_pr_auc_drop_threshold: 0.15
+  adwin_delta: 0.002
+  page_hinkley_delta: 0.005
+  page_hinkley_threshold: 50.0
+
+alerts:
+  sqlite_path: "data/logs/alerts.sqlite"
+  severity_threshold: "warning"
+  sink: ["sqlite"]
+
+retraining:
+  enabled: true
+  cooldown_events: 10000
+  minimum_new_labels: 500
+  psi_gate: 0.20
+  recall_drop_gate: 0.10
+  validation_recall_floor: 0.50
+
+sas:
+  mode: "off"
+  key_features: ["Amount", "V17", "Time"]
+  upload_training_data: true
+  train_benchmark: true
+  compute_psi: true
+  register_model: false
+  model_manager_name: "Real-Time Fraud Detection"

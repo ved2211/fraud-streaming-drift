@@ -32,7 +32,6 @@ saspy==5.110.0
 swat==1.18.1
 
 # Utilities and quality
-fastapi==0.115.5
 packaging==24.2
 tqdm==4.66.6
 psutil==6.1.0

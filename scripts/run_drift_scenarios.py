@@ -21,6 +21,32 @@ from fraud.simulation.drift_injector import DriftInjector, ScenarioName  # noqa:
 SCENARIOS = ("sudden", "gradual", "concept", "data_quality", "burst")
 
 
+class SyntheticDemoScorer:
+    """Produce illustrative scores when a deployed demo has no trained model."""
+
+    def predict_proba(self, features: pd.DataFrame) -> np.ndarray:
+        logit = (
+            -5.0
+            + 0.65 * features["log_amount"].to_numpy(dtype=float)
+            + 0.5 * np.abs(features["V17"].to_numpy(dtype=float))
+        )
+        fraud_probability = 1.0 / (1.0 + np.exp(-logit))
+        return np.column_stack((1.0 - fraud_probability, fraud_probability))
+
+
+def _synthetic_demo_artifact() -> dict[str, Any]:
+    from fraud.features.feature_engine import FeatureEngine
+
+    return {
+        "feature_engine": FeatureEngine(),
+        "feature_columns": None,
+        "pipeline": SyntheticDemoScorer(),
+        "threshold": 0.15,
+        "name": "Synthetic demo scorer",
+        "scoring_mode": "synthetic_demo",
+    }
+
+
 def _detector_delay(reference: pd.Series, current: pd.Series, detector_name: str) -> int:
     """Measure first post-shift warning or ADWIN detection delay in events."""
 
@@ -221,6 +247,7 @@ def score_scenario_stream(
     summary = {
         "scenario": scenario,
         "model": artifact.get("name", "trained-model"),
+        "scoring_mode": artifact.get("scoring_mode", "trained_model"),
         "predictions": int(len(scored)),
         "dead_letters": int(len(predictions) - len(scored)),
         "fraud_labels": int(scored["actual_label"].sum()) if not scored.empty else 0,
@@ -294,9 +321,7 @@ def main() -> None:
         import joblib
 
         model_path = PROJECT_ROOT / "data" / "processed" / "fraud_model.joblib"
-        if not model_path.is_file():
-            raise FileNotFoundError("Train a model before scoring a drift scenario")
-        artifact = joblib.load(model_path)
+        artifact = joblib.load(model_path) if model_path.is_file() else _synthetic_demo_artifact()
         predictions, summary = score_scenario_stream(
             frame,
             args.scenario,

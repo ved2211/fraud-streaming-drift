@@ -125,14 +125,20 @@ if page == "Live Overview":
         columns[5].metric("Dead Letters", stream_summary.get("dead_letters", 0))
 
     if scenario_active:
-        st.info(
-            f"Showing {stream_summary.get('scenario', 'drift')} scenario predictions "
-            "from the trained model. Use Restore Replay in Simulation Control to return "
-            "to the normal stream."
-        )
+        if stream_summary.get("scoring_mode") == "synthetic_demo":
+            st.warning(
+                f"Showing illustrative {stream_summary.get('scenario', 'drift')} scenario "
+                "scores from a synthetic demo scorer, not a trained fraud model."
+            )
+        else:
+            st.info(
+                f"Showing {stream_summary.get('scenario', 'drift')} scenario predictions "
+                "from the trained model. Use Restore Replay in Simulation Control to return "
+                "to the normal stream."
+            )
 
     if predictions.empty:
-        empty_state("Run the local simulation to populate live predictions.")
+        empty_state("Select Simulation Control and start a scenario to populate predictions.")
     else:
         timeline = predictions.reset_index().rename(columns={"index": "event"})
         timeline["event"] = timeline["event"].astype(int)

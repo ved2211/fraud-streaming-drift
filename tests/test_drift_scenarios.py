@@ -94,6 +94,19 @@ def test_scenario_metrics_are_unavailable_without_fraud_labels() -> None:
     }
 
 
+def test_synthetic_demo_scorer_populates_predictions_without_trained_model() -> None:
+    from scripts.run_drift_scenarios import _synthetic_demo_artifact, score_scenario_stream
+
+    predictions, summary = score_scenario_stream(
+        _complete_frame(), "sudden", 40, _synthetic_demo_artifact()
+    )
+
+    assert len(predictions) == 80
+    assert predictions["score"].notna().all()
+    assert summary["scoring_mode"] == "synthetic_demo"
+    assert summary["model"] == "Synthetic demo scorer"
+
+
 def test_sudden_drift_starts_at_configured_event() -> None:
     frame = _frame()
     result = DriftInjector(start_event=500).inject(frame, "sudden")
